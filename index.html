@@ -4112,7 +4112,7 @@ function runSplash(el, opt = {}) {
     const g = outC(seg(t, T2 + 20, T2 + 520)); gear.style.opacity = g; hole.style.opacity = g; gear.style.transform = `scale(${mix(1.55, 1, g).toFixed(3)}) rotate(${mix(-67.5, 0, g).toFixed(1)}deg)`;
   };
   const frame = now => {
-    if (done) return; if (!t0) { t0 = now; prev = now; } clk += Math.min(34, now - prev); prev = now; const t = clk;   /* image en retard : on ralentit au lieu de sauter */
+    if (done) return; if (!t0) { t0 = now; prev = now; } clk += now - t0 > clk + 500 ? now - prev : Math.min(40, now - prev); prev = now; const t = clk;   /* image en retard : on ralentit au lieu de sauter */
     if (!frozen) { pose(t); if (hits === 0 && t >= T1) strike(); if (hits === 1 && t >= T2) strike(); if (t > T2 + 60) wm.classList.add('on'); if (t > END) { frozen = true; if (!opt.stay) { end(); return; } settle(); } }
     heatV += ((t > T2 ? .8 : t > 200 ? .6 : .25) - heatV) * .06; heat.style.opacity = Math.min(1, .2 + heatV * .5).toFixed(3);
     if (shakeT > 0) { const d = now - shakeT, A = hits > 1 ? 9 : 5; box.style.transform = d < 260 ? `translate3d(0,${(A * .55 * Math.exp(-d / 70) * Math.sin(d / 26)).toFixed(2)}px,0)` : ''; }
@@ -4125,7 +4125,7 @@ function runSplash(el, opt = {}) {
   const end = () => { if (done) return; done = true; el.classList.add('out'); setTimeout(() => el.remove(), 480); };
   const settle = () => { if (el.classList.contains('news')) return; frozen = true; pose(9999); wm.classList.add('on'); el.classList.add('news'); const n = document.createElement('div'); n.className = 'newsbox'; n.innerHTML = newsHTML(); el.appendChild(n); };
   el._end = end; pose(0); if (opt.stay && opt.still) settle();
-  let go = false; const start = () => { if (!go) { go = true; requestAnimationFrame(() => requestAnimationFrame(frame)); } };
+  let go = false; const start = () => { if (!go) { go = true; requestAnimationFrame(() => requestAnimationFrame(frame)); if (!opt.stay) setTimeout(end, END + 1200); } };
   Promise.all([...el.querySelectorAll('img')].map(i => i.decode ? i.decode().catch(() => { }) : 0)).then(start); setTimeout(start, 500);
   el.onclick = e => { if (el.classList.contains('news')) return; e.stopPropagation(); if (opt.stay) settle(); else end(); };
 }
