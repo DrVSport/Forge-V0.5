@@ -1,5 +1,7 @@
-const CACHE = 'forge-0.7.9';
+const CACHE = 'forge-0.8.0';
 const CORE = ['./manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+/* Les voix de la méditation ne changent pas d'une version à l'autre : rangées à part, téléchargées une seule fois. */
+const VOIX = 'forge-voix-1', isVox = p => /\/voix-[fm]-\w+\.mp3$/.test(p);
 const PAGE = './index.html', VER = './version-copie';
 /* La page n'est gardée que si c'est bien Forge (jamais une page d'erreur ou un portail wifi). */
 async function keep(res) {
@@ -29,6 +31,7 @@ async function fresh(old) {
 }
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  if (isVox(u.pathname)) { e.respondWith(caches.open(VOIX).then(async c => { const x = await c.match(u.pathname); if (x) return x; const r = await fetch(new Request(u.pathname)); if (r.status === 200) await c.put(u.pathname, r.clone()); return r; })); return; }
   if (e.request.mode !== 'navigate') { e.respondWith(local(e.request).then(x => x || fetch(e.request))); return; }
   if (!/(\/|\/index\.html)$/.test(u.pathname)) return;
   const copy = local(PAGE), net = copy.then(fresh); e.waitUntil(net.catch(() => { }));
