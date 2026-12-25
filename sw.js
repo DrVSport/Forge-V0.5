@@ -1,4 +1,4 @@
-const CACHE = 'forge-0.7.6';
+const CACHE = 'forge-0.7.7';
 const CORE = ['./manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const PAGE = './index.html', VER = './version-copie';
 /* La page n'est gardée que si c'est bien Forge (jamais une page d'erreur ou un portail wifi). */
