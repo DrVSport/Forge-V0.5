@@ -1,25 +1,40 @@
-const CACHE = 'forge-0.7.4';
-const CORE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE = 'forge-0.7.5';
+const CORE = ['./manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const PAGE = './index.html', VER = './version-copie';
+/* La page n'est gardée que si c'est bien Forge (jamais une page d'erreur ou un portail wifi). */
+async function keep(res) {
+  const m = /APP_VERSION = '([\d.]+)'/.exec(await res.clone().text()); if (!m) return null;
+  const c = await caches.open(CACHE); await c.put(PAGE, res); await c.put(VER, new Response(m[1])); return m[1];
+}
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const r = await fetch(new Request(PAGE, { cache: 'reload' })); if (!r.ok || !await keep(r)) throw new Error('page');
+    const c = await caches.open(CACHE); await Promise.all(CORE.map(async u => { try { const x = await fetch(new Request(u, { cache: 'reload' })); if (x.ok) await c.put(u, x); } catch (err) { } }));
+    await self.skipWaiting();
+  })());
 });
 /* Forge-secours partage le même domaine : on ne nettoie que les anciens caches de Forge. */
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => /^forge-0\./.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-const local = r => caches.open(CACHE).then(c => c.match(r, { ignoreSearch: true }).then(x => x || c.match('./index.html')));
+self.addEventListener('message', e => {
+  if (!e.data || e.data.forge !== 'v?' || !e.source) return;
+  e.waitUntil(caches.open(CACHE).then(c => c.match(VER)).then(r => r && r.text()).then(v => v && e.source.postMessage({ forge: 'v', v })));
+});
+const local = r => caches.open(CACHE).then(c => c.match(r, { ignoreSearch: true }));
+/* Va voir en ligne si la page a changé, et la garde pour la prochaine ouverture. */
+async function fresh(old) {
+  const r = await fetch(new Request(PAGE, { cache: 'no-cache', credentials: 'same-origin' })); if (!r.ok) return r;
+  const a = old && old.headers.get('etag'), b = r.headers.get('etag'); if (!a || a !== b) await keep(r.clone()); return r;
+}
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
-  const nav = e.request.mode === 'navigate';
-  const net = fetch(nav ? new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : e.request).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(nav ? './index.html' : e.request, copy)); }
-    return res;
-  });
-  if (!nav) { e.respondWith(net.catch(() => local(e.request))); return; }
-  /* Réseau lent en salle : au bout de 3 s, on ouvre la copie du téléphone. */
-  e.respondWith(new Promise((ok, ko) => {
-    let done = false; const give = r => { if (!done && r) { done = true; ok(r); } };
-    const t = setTimeout(() => local(e.request).then(give), 3000);
-    net.then(r => { clearTimeout(t); give(r); }).catch(() => local(e.request).then(r => r ? give(r) : ko(new Error('hors ligne'))));
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  if (e.request.mode !== 'navigate') { e.respondWith(local(e.request).then(x => x || fetch(e.request))); return; }
+  if (!/(\/|\/index\.html)$/.test(u.pathname)) return;
+  const copy = local(PAGE), net = copy.then(fresh); e.waitUntil(net.catch(() => { }));
+  e.respondWith(copy.then(c => {
+    if (!c) return net; if (!u.searchParams.has('v')) return c;
+    /* Lien avec ?v= : la version en ligne d'abord, la copie au bout de 4 s. */
+    return Promise.race([net.then(r => r.ok ? r : c), new Promise(ok => setTimeout(() => ok(c), 4000))]).catch(() => c);
   }));
 });
