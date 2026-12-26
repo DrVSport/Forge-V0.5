@@ -1,4 +1,4 @@
-const CACHE = 'forge-0.8.0';
+const CACHE = 'forge-0.8.1';
 const CORE = ['./manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 /* Les voix de la méditation ne changent pas d'une version à l'autre : rangées à part, téléchargées une seule fois. */
 const VOIX = 'forge-voix-1', isVox = p => /\/voix-[fm]-\w+\.mp3$/.test(p);
